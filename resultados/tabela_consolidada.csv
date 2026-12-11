@@ -1,0 +1,13 @@
+Cenário,Modelo,EER Médio (%),Desvio Padrão (%),Latência (ms/login)
+1. Baseline (200 treino | 31 feats),Manhattan,9.3,6.97,0.0
+1. Baseline (200 treino | 31 feats),OneClassSVM,10.68,7.17,0.0013
+1. Baseline (200 treino | 31 feats),IsolationForest,9.19,6.87,0.0058
+1. Baseline (200 treino | 31 feats),Autoencoder (MLP),12.32,7.41,0.0002
+2. Poucos Dados (50 treino | 31 feats),Manhattan,15.49,10.67,0.0
+2. Poucos Dados (50 treino | 31 feats),OneClassSVM,17.27,10.91,0.0007
+2. Poucos Dados (50 treino | 31 feats),IsolationForest,14.45,9.32,0.0054
+2. Poucos Dados (50 treino | 31 feats),Autoencoder (MLP),17.98,11.06,0.0002
+3. Apenas Hold-Time (200 treino | 11 feats),Manhattan,15.4,10.57,0.0
+3. Apenas Hold-Time (200 treino | 11 feats),OneClassSVM,15.32,9.9,0.0011
+3. Apenas Hold-Time (200 treino | 11 feats),IsolationForest,15.27,10.23,0.0058
+3. Apenas Hold-Time (200 treino | 11 feats),Autoencoder (MLP),18.87,12.17,0.0002

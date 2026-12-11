@@ -1,0 +1,263 @@
+\documentclass[conference,a4paper]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazilian]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{siunitx}
+\usepackage{cite}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\sisetup{output-decimal-marker={,}, group-separator={.}}
+\graphicspath{{figuras/}}
+\renewcommand{\IEEEkeywordsname}{Palavras-chave}
+
+\newcommand{\autor}{Wilson Cazarré}
+\newcommand{\emailautor}{\texttt{wilson.cazarre@unifesp.br}}
+\newcommand{\disciplina}{Instituto de Ciência e Tecnologia}
+
+\begin{document}
+
+\title{Detecção de Anomalias de Uma Classe para Autenticação por Dinâmica de Digitação: um Estudo Comparativo no \textit{Benchmark} CMU}
+
+\author{\IEEEauthorblockN{\autor}
+\IEEEauthorblockA{Instituto de Ciência e Tecnologia\\
+Universidade Federal de São Paulo (UNIFESP)\\
+São José dos Campos, SP, Brasil\\
+\emailautor\\
+\disciplina}}
+
+\maketitle
+
+% ======================================================================
+\begin{abstract}
+A dinâmica de digitação permite verificar se quem digita uma senha é o seu dono legítimo a partir do ritmo de pressionar e soltar as teclas. Este trabalho compara quatro detectores de anomalias de uma classe (Distância de Manhattan Escalada, \textit{One-Class SVM}, \textit{Isolation Forest} e um \textit{Autoencoder} MLP) no \textit{benchmark} CMU de Killourhy e Maxion, com 51 usuários, seguindo o mesmo protocolo de avaliação 1:1. Três cenários foram avaliados: cadastro com 200 amostras e 31 atributos, cadastro com 50 amostras e uso apenas do tempo de retenção das teclas. No cenário de referência, o \textit{Isolation Forest} (EER de 9,19\%) e a Distância de Manhattan (9,30\%) diferem em menos de 1 ponto percentual (teste de equivalência TOST), e esta última é cerca de 160 vezes mais rápida. O \textit{Autoencoder} teve o pior resultado (12,32\%). Reduzir o cadastro para 50 amostras ou descartar os tempos de transição entre teclas aumentou o EER de todos os modelos em 4,6 a 6,6 pontos percentuais.
+\end{abstract}
+
+\begin{IEEEkeywords}
+biometria comportamental, dinâmica de digitação, detecção de anomalias, classificação de uma classe, autenticação.
+\end{IEEEkeywords}
+
+% ======================================================================
+\section{Introdução}
+
+Senhas continuam sendo o mecanismo de autenticação mais usado, e também um dos mais frágeis: uma vez vazada ou observada, a senha dá acesso imediato a quem a conhece. A dinâmica de digitação (\textit{keystroke dynamics}) acrescenta uma segunda verificação sem custo para o usuário. Além de conferir \emph{o que} foi digitado, o sistema confere \emph{como} foi digitado, comparando os intervalos entre os eventos de teclado com o padrão histórico do dono da conta~\cite{teh2013,banerjee2012}. Como os tempos já são capturados pelo próprio teclado, a técnica não exige \textit{hardware} adicional.
+
+Na prática, o sistema só conhece amostras do usuário legítimo no momento do cadastro; exemplos de impostores não estão disponíveis. Por isso, o problema é naturalmente formulado como detecção de anomalias de uma classe: o modelo aprende a região do espaço de atributos ocupada pelo dono e rejeita tentativas que fogem dela.
+
+Este trabalho reproduz o protocolo de Killourhy e Maxion~\cite{killourhy2009} e compara quatro paradigmas de detecção (estatístico, de fronteira, de isolamento por árvores e neural) para responder a três perguntas:
+
+\begin{enumerate}
+  \item \textbf{Paradigma:} modelos mais complexos (\textit{Isolation Forest}, \textit{Autoencoder}) superam a Distância de Manhattan Escalada em perfis biométricos tabulares pequenos?
+  \item \textbf{Tamanho do cadastro:} quanto a taxa de erro aumenta quando o cadastro cai de 200 amostras (quatro sessões) para 50 amostras (uma sessão)?
+  \item \textbf{Atributos:} o tempo de retenção das teclas (\textit{hold time}) basta, ou os tempos de transição entre teclas são indispensáveis?
+\end{enumerate}
+
+O restante do texto está organizado assim: a Seção~\ref{sec:revisao} revisa a literatura; a Seção~\ref{sec:metodologia} descreve a base, o protocolo e os modelos; a Seção~\ref{sec:experimentos} apresenta e discute os resultados; e a Seção~\ref{sec:conclusoes} conclui.
+
+% ======================================================================
+\section{Revisão da Literatura}
+\label{sec:revisao}
+
+\subsection{Dinâmica de digitação como biometria}
+
+O uso do ritmo de digitação para identificar pessoas foi estudado de forma sistemática a partir do relatório de Gaines et~al.~\cite{gaines1980}, que observou que os intervalos entre pares de teclas eram suficientemente estáveis para distinguir datilógrafos. Joyce e Gupta~\cite{joyce1990} aplicaram a ideia à autenticação no momento do \textit{login}, comparando a assinatura de latências digitada com uma assinatura de referência por meio de uma distância. Monrose e Rubin~\cite{monrose2000} estenderam a análise a texto livre e discutiram a variabilidade do sinal ao longo do tempo.
+
+Os levantamentos de Banerjee e Woodard~\cite{banerjee2012} e de Teh et~al.~\cite{teh2013} mostram que os atributos mais usados são o tempo de retenção (intervalo entre pressionar e soltar uma tecla) e as latências entre teclas consecutivas (\textit{down-down} e \textit{up-down}). Os mesmos trabalhos apontam a principal dificuldade da área: resultados publicados com bases, senhas e protocolos diferentes não são comparáveis entre si.
+
+\subsection{O \textit{benchmark} CMU}
+
+Para resolver o problema de comparabilidade, Killourhy e Maxion~\cite{killourhy2009} coletaram uma base pública em que 51 voluntários digitaram a mesma senha 400 vezes, em oito sessões, e avaliaram 14 detectores de anomalias com um protocolo único. Os melhores resultados vieram de métodos simples: a Distância de Manhattan Escalada obteve EER de 9,6\%, seguida pelo vizinho mais próximo com distância de Mahalanobis (10,0\%). Redes neurais e o SVM de uma classe ficaram atrás. Esse trabalho se tornou a referência padrão da área, e o seu protocolo é seguido aqui.
+
+\subsection{Detectores de anomalias de uma classe}
+
+O \textit{One-Class SVM}~\cite{scholkopf2001} estima uma fronteira que envolve uma fração $1-\nu$ dos dados de treino no espaço induzido por um \textit{kernel}, tratando como anômalo o que fica fora dela. O \textit{Isolation Forest}~\cite{liu2008} parte de outra ideia: pontos anômalos são isolados com menos partições aleatórias, de modo que a profundidade média de isolamento em um conjunto de árvores serve como escore. \textit{Autoencoders}~\cite{hinton2006} são redes treinadas para reconstruir a própria entrada através de uma camada de menor dimensão; amostras diferentes das de treino tendem a gerar erro de reconstrução maior.
+
+Em dados tabulares de tamanho médio, modelos baseados em árvores costumam superar redes neurais~\cite{grinsztajn2022}, o que motiva incluir o \textit{Isolation Forest} na comparação.
+
+\subsection{Avaliação de sistemas biométricos}
+
+Um verificador biométrico erra de duas formas: aceitando um impostor (FAR, \textit{False Acceptance Rate}) ou rejeitando o usuário legítimo (FRR, \textit{False Rejection Rate}). As duas taxas variam em sentidos opostos com o limiar de decisão, e a curva DET~\cite{martin1997} mostra essa troca. O EER (\textit{Equal Error Rate}) é o ponto em que FAR e FRR se igualam e resume o desempenho em um único número. Doddington et~al.~\cite{doddington1998} mostraram que o erro se distribui de forma muito desigual entre usuários, alguns fáceis de reconhecer e outros difíceis, o que torna importante analisar a dispersão por usuário e não apenas a média.
+
+% ======================================================================
+\section{Metodologia}
+\label{sec:metodologia}
+
+\subsection{Base de dados}
+
+Foi usada a base \textit{DSL-StrongPasswordData}~\cite{killourhy2009}: 51 sujeitos (\texttt{s002} a \texttt{s057}) digitaram a senha \texttt{.tie5Roanl} seguida de \textit{Enter} 400 vezes, em 8 sessões de 50 repetições realizadas em dias diferentes, totalizando 20.400 amostras. Cada amostra tem 31 atributos temporais, em segundos:
+
+\begin{itemize}
+  \item \textbf{H} (11 atributos): tempo de retenção de cada tecla, entre pressionar e soltar;
+  \item \textbf{DD} (10 atributos): intervalo entre pressionar uma tecla e pressionar a seguinte;
+  \item \textbf{UD} (10 atributos): intervalo entre soltar uma tecla e pressionar a seguinte.
+\end{itemize}
+
+Neste texto, DD e UD são chamados em conjunto de tempos de transição (\textit{flight time}).
+
+\subsection{Protocolo de avaliação}
+
+O protocolo segue Killourhy e Maxion~\cite{killourhy2009}. Cada um dos 51 sujeitos é tratado, em turnos, como dono da conta, e os outros 50 como impostores que conhecem a senha. Para cada dono:
+
+\begin{itemize}
+  \item \textbf{Treino:} as primeiras $N$ amostras do dono ($N=200$, sessões 1 a 4; ou $N=50$, sessão 1). Nenhuma amostra de impostor é usada.
+  \item \textbf{Teste genuíno:} as últimas 200 amostras do dono (sessões 5 a 8).
+  \item \textbf{Teste de impostor:} as 5 primeiras amostras de cada um dos outros 50 sujeitos, totalizando 250 tentativas.
+\end{itemize}
+
+Os atributos são padronizados com um \texttt{StandardScaler} ajustado apenas nas amostras de treino do dono e depois aplicado ao teste, para evitar vazamento de informação. Para cada dono e modelo calcula-se o EER a partir da curva ROC, interpolando o ponto em que $\text{FAR} = 1-\text{TPR}$. Os resultados são resumidos pela média e pelo desvio padrão do EER entre os 51 donos. As diferenças entre modelos e entre cenários são testadas com o teste de postos sinalizados de Wilcoxon~\cite{wilcoxon1945}, pareado por usuário, com nível de significância de 5\%.
+
+Um p-valor não significativo não demonstra que dois modelos são equivalentes, apenas que a diferença não foi detectada. Por isso, a comparação entre o \textit{Isolation Forest} e a Distância de Manhattan, os dois melhores detectores, é complementada por um intervalo de confiança e por um teste de equivalência; no cenário de \textit{hold time}, o mesmo é feito para os pares com o \textit{One-Class SVM}. Para cada par calcula-se a diferença pareada de EER por usuário (por exemplo, $\Delta = \text{EER}_\text{IF} - \text{EER}_\text{MAN}$). O intervalo de confiança de 95\% da média de $\Delta$ é obtido por \textit{bootstrap} percentil, com 10.000 reamostragens dos 51 usuários com reposição e semente fixa. A equivalência é testada com o procedimento TOST (\textit{two one-sided tests})~\cite{schuirmann1987}: dois testes $t$ pareados unilaterais verificam se a média de $\Delta$ é maior que $-1$~p.p. e menor que $+1$~p.p. Os modelos são considerados equivalentes quando os dois testes rejeitam a hipótese nula a 5\%, o que corresponde a um intervalo de confiança de 90\% contido em $\pm 1$~p.p. A margem de 1~p.p. foi escolhida depois da análise inicial dos resultados, e não registrada antes dela; o valor representa uma diferença de EER pequena em termos práticos, cerca de um décimo do EER do baseline.
+
+A latência é o tempo de parede da etapa de pontuação dividido pelo número de amostras de teste (450 por dono), medido com \texttt{time.perf\_counter} em um único núcleo de um computador pessoal (macOS, Python~3.13). Os valores absolutos dependem da máquina; o que interessa é a ordem de grandeza relativa entre os modelos.
+
+\subsection{Cenários experimentais}
+
+\begin{enumerate}
+  \item \textbf{Baseline:} 200 amostras de treino e os 31 atributos.
+  \item \textbf{Poucos dados:} 50 amostras de treino (apenas a primeira sessão) e os 31 atributos.
+  \item \textbf{Apenas \textit{hold time}:} 200 amostras de treino e só os 11 atributos H.
+\end{enumerate}
+
+\subsection{Modelos}
+
+Os modelos foram implementados com \textit{scikit-learn}~\cite{pedregosa2011}. Em todos, um escore maior indica amostra mais provavelmente genuína.
+
+\textbf{Distância de Manhattan Escalada.} Calcula-se o vetor médio $\boldsymbol{\mu}$ das amostras de treino padronizadas, e o escore de uma amostra $\mathbf{x}$ é $-\sum_j |x_j - \mu_j|$. Como cada atributo foi dividido pelo seu desvio padrão no treino, a distância já é escalada por atributo. A versão original~\cite{killourhy2009} escala pelo desvio absoluto médio; a diferença é pequena e os resultados ficam próximos (Seção~\ref{sec:experimentos}).
+
+\textbf{\textit{One-Class SVM}.} \textit{Kernel} RBF, $\gamma = 1/d$ (\texttt{gamma="auto"}, com $d$ atributos) e $\nu = 0{,}1$. O escore é a função de decisão.
+
+\textbf{\textit{Isolation Forest}.} 100 árvores, \texttt{contamination=0.1}, semente fixa. O escore é a função de decisão, derivada da profundidade média de isolamento.
+
+\textbf{\textit{Autoencoder} (MLP).} \texttt{MLPRegressor} treinado para reconstruir a própria entrada, com uma camada oculta de $\max(4, \lfloor d/2 \rfloor)$ neurônios (15 com 31 atributos, 5 com 11), até 300 iterações e semente fixa. O escore é o negativo do erro quadrático médio de reconstrução.
+
+Nenhum hiperparâmetro foi ajustado com dados de teste; os valores acima são os padrões usuais de cada método.
+
+% ======================================================================
+\section{Experimentos}
+\label{sec:experimentos}
+
+A Tabela~\ref{tab:resultados} resume os resultados, e as Figuras~\ref{fig:cenarios} a~\ref{fig:det} detalham a comparação. O experimento completo (3 cenários, 4 modelos, 51 usuários) roda em cerca de 12 segundos.
+
+\begin{table}[t]
+\centering
+\caption{EER médio, desvio padrão entre os 51 usuários e latência de inferência. Em negrito, o menor EER de cada cenário.}
+\label{tab:resultados}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llS[table-format=2.2]S[table-format=2.2]S[table-format=1.3]}
+\toprule
+\textbf{Cenário} & \textbf{Modelo} & {\textbf{EER (\%)}} & {\textbf{DP (\%)}} & {\textbf{µs/login}} \\
+\midrule
+\multirow{4}{*}{\shortstack[l]{Baseline\\200 / 31}}
+  & Manhattan         &  9.30 &  6.97 & 0.034 \\
+  & OC-SVM            & 10.68 &  7.17 & 1.251 \\
+  & Isolation Forest  & {\bfseries 9,19} &  6.87 & 5.402 \\
+  & Autoencoder       & 12.32 &  7.41 & 0.188 \\
+\midrule
+\multirow{4}{*}{\shortstack[l]{Poucos dados\\50 / 31}}
+  & Manhattan         & 15.49 & 10.67 & 0.032 \\
+  & OC-SVM            & 17.27 & 10.91 & 0.673 \\
+  & Isolation Forest  & {\bfseries 14,45} &  9.32 & 4.907 \\
+  & Autoencoder       & 17.98 & 11.06 & 0.183 \\
+\midrule
+\multirow{4}{*}{\shortstack[l]{Hold time\\200 / 11}}
+  & Manhattan         & 15.40 & 10.57 & 0.022 \\
+  & OC-SVM            & 15.32 &  9.90 & 1.085 \\
+  & Isolation Forest  & {\bfseries 15,27} & 10.23 & 5.647 \\
+  & Autoencoder       & 18.87 & 12.17 & 0.148 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Diferença pareada de EER entre Isolation Forest e Distância de Manhattan ($\Delta$ = IF $-$ MAN, em p.p.; negativo favorece o IF), com IC por bootstrap e TOST com margem de $\pm 1$~p.p.}
+\label{tab:equivalencia}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Cenário} & $\boldsymbol{\Delta}$ & \textbf{IC 95\%} & \textbf{IC 90\%} & \textbf{TOST $\boldsymbol{p}$} \\
+\midrule
+Baseline     & $-0{,}12$ & $[-0{,}66;\ 0{,}45]$ & $[-0{,}58;\ 0{,}35]$ & 0,002 (equiv.) \\
+Poucos dados & $-1{,}04$ & $[-2{,}53;\ 0{,}40]$ & $[-2{,}29;\ 0{,}15]$ & 0,52 (inconcl.) \\
+Hold time    & $-0{,}13$ & $[-0{,}67;\ 0{,}42]$ & $[-0{,}58;\ 0{,}33]$ & 0,002 (equiv.) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{grafico1_comparacao_cenarios.png}
+\caption{EER médio por cenário e modelo. As barras de erro indicam um desvio padrão entre os 51 usuários.}
+\label{fig:cenarios}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{grafico2_boxplot_usuarios.png}
+\caption{Distribuição do EER entre os 51 usuários em cada cenário. MAN: Manhattan Escalada; OCSVM: \textit{One-Class SVM}; IF: \textit{Isolation Forest}; AE: \textit{Autoencoder}.}
+\label{fig:boxplot}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{grafico3_det_e_tradeoff.png}
+\caption{(a) Curva DET média do cenário baseline, obtida pela média da FRR dos 51 usuários em cada valor de FAR. O cruzamento com a diagonal é o EER da curva média, que não coincide com a média dos EERs individuais da Tabela~\ref{tab:resultados}. (b) EER médio contra latência de inferência no cenário baseline (eixo horizontal em escala logarítmica).}
+\label{fig:det}
+\end{figure*}
+
+\subsection{Validação do protocolo}
+
+A Distância de Manhattan Escalada obteve EER médio de 9,30\% no baseline, próximo dos 9,6\% relatados por Killourhy e Maxion~\cite{killourhy2009} para o mesmo detector e protocolo. A pequena diferença é compatível com a forma de escalonamento diferente (desvio padrão em vez de desvio absoluto médio). A concordância indica que a implementação do protocolo está correta e que os demais números podem ser comparados com a literatura.
+
+\subsection{Comparação entre paradigmas}
+
+O \textit{Isolation Forest} teve o menor EER médio nos três cenários, mas a vantagem sobre a Distância de Manhattan é pequena: 0,12~p.p. no baseline, 1,04~p.p. com poucos dados e 0,13~p.p. com \textit{hold time}, nenhuma delas significativa pelo teste de Wilcoxon ($p=0{,}34$, $0{,}19$ e $0{,}94$). Como isso não basta para afirmar equivalência, a Tabela~\ref{tab:equivalencia} mostra os intervalos de confiança e o resultado do TOST. No baseline e no cenário de \textit{hold time}, o intervalo de 95\% fica entre cerca de $-0{,}7$ e $+0{,}45$~p.p., e o TOST confirma que a diferença entre os dois modelos é menor que 1~p.p. ($p=0{,}002$ nos dois casos). No cenário de poucos dados o resultado é inconclusivo: o intervalo vai de 2,5~p.p. a favor do \textit{Isolation Forest} a 0,4~p.p. a favor da Distância de Manhattan, de modo que nem uma diferença nem a equivalência foram demonstradas. Os dois detectores também erram nos mesmos usuários: a correlação entre seus EERs por usuário no baseline é de 0,96. Já sobre o \textit{One-Class SVM}, tanto o \textit{Isolation Forest} quanto a Distância de Manhattan têm vantagem significativa no baseline e com poucos dados ($p<0{,}005$).
+
+O \textit{Autoencoder} foi o pior modelo nos três cenários, 3,0 a 3,6~p.p. acima do \textit{Isolation Forest} ($p<0{,}001$). Duas explicações plausíveis, não testadas diretamente aqui, são o pequeno número de amostras por usuário para ajustar os pesos da rede e a configuração sem ajuste fino (camada única, 300 iterações). O resultado está de acordo com Killourhy e Maxion~\cite{killourhy2009}, em que os detectores neurais também ficaram atrás dos estatísticos, e com a vantagem de modelos baseados em árvores em dados tabulares~\cite{grinsztajn2022}.
+
+A Figura~\ref{fig:det}(b) mostra o custo computacional. A Distância de Manhattan pontua uma tentativa em cerca de 0,03~µs, contra 5,4~µs do \textit{Isolation Forest}, uma diferença de aproximadamente 160 vezes. Os dois tempos são desprezíveis para um único \textit{login}, mas a diferença pesa em cenários de verificação contínua ou de grande volume. Além disso, a Distância de Manhattan só precisa armazenar o vetor médio e os desvios de cada usuário (62 números), enquanto o \textit{Isolation Forest} armazena 100 árvores por usuário. Como, com 200 amostras de cadastro, a diferença de precisão entre os dois é menor que 1~p.p., a Distância de Manhattan é a melhor escolha prática nesse caso. Com cadastros pequenos, os dados não permitem descartar uma vantagem de até 2,5~p.p. do \textit{Isolation Forest}.
+
+\subsection{Tamanho do cadastro}
+
+Reduzir o treino de 200 para 50 amostras aumentou o EER de todos os modelos, entre 5,3~p.p. (\textit{Isolation Forest}) e 6,6~p.p. (\textit{One-Class SVM}), sempre com $p<10^{-6}$. A piora é quase universal: no \textit{Isolation Forest}, 50 dos 51 usuários tiveram EER maior. O \textit{Isolation Forest} foi o mais robusto à redução, mas, como visto acima, a comparação com a Distância de Manhattan nesse cenário é inconclusiva.
+
+Esse cenário mistura dois efeitos. Com 50 amostras há menos dados, mas também todas vêm de uma única sessão, enquanto o teste usa as sessões 5 a 8, coletadas em outros dias. Com 200 amostras o modelo vê quatro dias diferentes e aprende parte da variação natural do usuário entre dias. O protocolo atual não separa as duas causas. De todo modo, o resultado indica que um cadastro feito em uma única sessão é insuficiente e que o perfil precisa ser atualizado com novas amostras genuínas ao longo do uso.
+
+\subsection{Seleção de atributos}
+
+Usar apenas os 11 tempos de retenção aumentou o EER de todos os modelos, entre 4,6~p.p. (\textit{One-Class SVM}) e 6,6~p.p. (\textit{Autoencoder}), com $p<10^{-6}$. Nesse cenário os três modelos não neurais ficaram muito próximos (EER entre 15,3\% e 15,4\%). Além da comparação entre \textit{Isolation Forest} e Distância de Manhattan (Tabela~\ref{tab:equivalencia}), o TOST com margem de $\pm 1$~p.p. foi aplicado aos dois pares com o \textit{One-Class SVM}, e ambos passaram: Manhattan $-$ OC-SVM, $+0{,}08$~p.p., IC 95\% $[-0{,}77;\ 0{,}96]$, $p=0{,}021$; \textit{Isolation Forest} $-$ OC-SVM, $-0{,}05$~p.p., IC 95\% $[-1{,}01;\ 0{,}87]$, $p=0{,}027$. Os três modelos diferem, portanto, em menos de 1~p.p. entre si, embora os intervalos dos pares com o OC-SVM cheguem perto da margem. Os tempos de transição entre teclas, portanto, carregam boa parte da informação que distingue os usuários, e descartá-los não é uma economia aceitável.
+
+\subsection{Variação entre usuários}
+
+O desvio padrão do EER é alto em todos os cenários (6,9\% a 12,2\%), e a Figura~\ref{fig:boxplot} mostra a causa. No baseline com \textit{Isolation Forest}, 16 usuários têm EER abaixo de 5\% e 5 usuários ficam acima de 20\%; o EER médio dos quatro modelos vai de 0,8\% (usuário \texttt{s036}) a 30,2\% (\texttt{s032}). Esse padrão corresponde ao descrito por Doddington et~al.~\cite{doddington1998}: alguns usuários digitam de forma muito consistente e são reconhecidos com facilidade, enquanto outros variam tanto que nenhum dos detectores consegue modelá-los bem. Para esses usuários, limiares de decisão individuais ou um segundo fator de autenticação seriam mais eficazes do que trocar de algoritmo.
+
+\subsection{Limitações}
+
+Os resultados valem para uma única senha, digitada em laboratório e em teclado padrão. Os hiperparâmetros não foram ajustados, o que pode desfavorecer em especial o \textit{Autoencoder} e o \textit{One-Class SVM}. O EER usa um limiar \textit{a posteriori} por usuário, que não está disponível em produção. Por fim, os impostores digitam a senha pela primeira vez, o que não representa um atacante que treinou para imitar a vítima.
+
+% ======================================================================
+\section{Conclusões}
+\label{sec:conclusoes}
+
+Este trabalho comparou quatro detectores de anomalias de uma classe para autenticação por dinâmica de digitação, no protocolo padrão do \textit{benchmark} CMU. A reprodução da Distância de Manhattan Escalada (EER de 9,30\% contra 9,6\% na literatura) confirma a validade da implementação.
+
+Sobre as três perguntas de pesquisa:
+
+\begin{enumerate}
+  \item \textbf{Paradigma:} modelos mais complexos não superaram o método estatístico simples. O \textit{Isolation Forest} teve o menor EER médio, mas, com cadastro de 200 amostras, a diferença para a Distância de Manhattan é menor que 1~p.p. (TOST), e esta é cerca de 160 vezes mais rápida e mais simples de armazenar. Com 50 amostras, a comparação entre os dois é inconclusiva. O \textit{Autoencoder} foi o pior em todos os cenários.
+  \item \textbf{Tamanho do cadastro:} passar de 200 para 50 amostras aumentou o EER em 5,3 a 6,6~p.p. em todos os modelos. Um cadastro de uma única sessão não basta, e o perfil precisa ser atualizado com o uso.
+  \item \textbf{Atributos:} usar apenas o tempo de retenção aumentou o EER em 4,6 a 6,6~p.p. Os tempos de transição entre teclas são indispensáveis.
+\end{enumerate}
+
+Como trabalhos futuros, propõe-se: separar o efeito da quantidade de amostras do efeito da diversidade de sessões (por exemplo, treinando com 50 amostras distribuídas em quatro sessões); avaliar a atualização incremental do perfil ao longo do uso; ajustar hiperparâmetros com validação restrita ao treino; e estudar limiares por usuário, já que a maior parte do erro se concentra em poucos usuários.
+
+% ======================================================================
+\bibliographystyle{IEEEtran}
+\bibliography{referencias}
+
+\end{document}

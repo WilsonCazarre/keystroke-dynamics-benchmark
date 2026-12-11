@@ -1,0 +1,27 @@
+Comparação,Cenário,A,B,Δ médio B−A (p.p.),p-valor,Usuários que pioraram
+entre modelos,1. Baseline (200 treino | 31 feats),Autoencoder (MLP),IsolationForest,-3.13725490194321,2.9394821713444917e-07,
+entre modelos,1. Baseline (200 treino | 31 feats),Autoencoder (MLP),Manhattan,-3.0196078431324924,2.17728484131092e-07,
+entre modelos,1. Baseline (200 treino | 31 feats),Autoencoder (MLP),OneClassSVM,-1.6431372548912337,1.0552582418844808e-05,
+entre modelos,1. Baseline (200 treino | 31 feats),IsolationForest,Manhattan,0.11764705881071831,0.343781398019098,
+entre modelos,1. Baseline (200 treino | 31 feats),IsolationForest,OneClassSVM,1.4941176470519761,0.0002134690207612736,
+entre modelos,1. Baseline (200 treino | 31 feats),Manhattan,OneClassSVM,1.3764705882412582,6.268452478562171e-05,
+entre modelos,2. Poucos Dados (50 treino | 31 feats),Autoencoder (MLP),IsolationForest,-3.5254901960788,0.00040963555381640104,
+entre modelos,2. Poucos Dados (50 treino | 31 feats),Autoencoder (MLP),Manhattan,-2.4901960784316595,1.9996719051092217e-05,
+entre modelos,2. Poucos Dados (50 treino | 31 feats),Autoencoder (MLP),OneClassSVM,-0.7039215686265641,0.05585218203558469,
+entre modelos,2. Poucos Dados (50 treino | 31 feats),IsolationForest,Manhattan,1.0352941176471402,0.19260484260317556,
+entre modelos,2. Poucos Dados (50 treino | 31 feats),IsolationForest,OneClassSVM,2.821568627452236,0.004127089866598203,
+entre modelos,2. Poucos Dados (50 treino | 31 feats),Manhattan,OneClassSVM,1.7862745098050956,9.644640157800005e-05,
+entre modelos,3. Apenas Hold-Time (200 treino | 11 feats),Autoencoder (MLP),IsolationForest,-3.598039215672096,1.5280971335812566e-07,
+entre modelos,3. Apenas Hold-Time (200 treino | 11 feats),Autoencoder (MLP),Manhattan,-3.472549019594145,3.3712953276437554e-08,
+entre modelos,3. Apenas Hold-Time (200 treino | 11 feats),Autoencoder (MLP),OneClassSVM,-3.5470588235083933,4.170438843496021e-08,
+entre modelos,3. Apenas Hold-Time (200 treino | 11 feats),IsolationForest,Manhattan,0.12549019607795198,0.9402244705136732,
+entre modelos,3. Apenas Hold-Time (200 treino | 11 feats),IsolationForest,OneClassSVM,0.05098039216370274,0.9402244705136732,
+entre modelos,3. Apenas Hold-Time (200 treino | 11 feats),Manhattan,OneClassSVM,-0.0745098039142493,0.9253199298840316,
+entre cenários,1. Baseline (200 treino | 31 feats) → 2. Poucos Dados (50 treino | 31 feats),Autoencoder (MLP),Autoencoder (MLP),5.654901960785904,1.0143780263062784e-07,43.0
+entre cenários,1. Baseline (200 treino | 31 feats) → 2. Poucos Dados (50 treino | 31 feats),IsolationForest,IsolationForest,5.266666666650314,7.7975798000283e-10,50.0
+entre cenários,1. Baseline (200 treino | 31 feats) → 2. Poucos Dados (50 treino | 31 feats),Manhattan,Manhattan,6.184313725486736,1.8737206286873327e-09,49.0
+entre cenários,1. Baseline (200 treino | 31 feats) → 2. Poucos Dados (50 treino | 31 feats),OneClassSVM,OneClassSVM,6.594117647050575,1.1401547090854898e-08,44.0
+entre cenários,1. Baseline (200 treino | 31 feats) → 3. Apenas Hold-Time (200 treino | 11 feats),Autoencoder (MLP),Autoencoder (MLP),6.545098039213945,1.3112845313988766e-07,43.0
+entre cenários,1. Baseline (200 treino | 31 feats) → 3. Apenas Hold-Time (200 treino | 11 feats),IsolationForest,IsolationForest,6.08431372548506,2.2894629284132804e-07,44.0
+entre cenários,1. Baseline (200 treino | 31 feats) → 3. Apenas Hold-Time (200 treino | 11 feats),Manhattan,Manhattan,6.092156862752291,3.555892990624726e-08,46.0
+entre cenários,1. Baseline (200 treino | 31 feats) → 3. Apenas Hold-Time (200 treino | 11 feats),OneClassSVM,OneClassSVM,4.641176470596785,7.433290893774847e-08,46.0
