@@ -76,14 +76,12 @@ def pontuar_modelos(X_train_sc, X_test, n_feats):
     t0 = time.perf_counter()
     scores = ocsvm.decision_function(X_test)
     saida["OneClassSVM"] = (scores, (time.perf_counter() - t0) / n * 1000)
-
     # 3. Isolation Forest
     iso = IsolationForest(n_estimators=100, contamination=0.1, random_state=42)
     iso.fit(X_train_sc)
     t0 = time.perf_counter()
     scores = iso.decision_function(X_test)
     saida["IsolationForest"] = (scores, (time.perf_counter() - t0) / n * 1000)
-
     # 4. Autoencoder (MLP)
     ae = MLPRegressor(
         hidden_layer_sizes=(max(4, n_feats // 2),), max_iter=300, random_state=42
